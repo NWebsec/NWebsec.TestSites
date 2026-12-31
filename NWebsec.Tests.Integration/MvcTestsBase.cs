@@ -19,6 +19,20 @@ namespace NWebsec.Tests.Integration
         private HttpClientHandler _handler;
         protected abstract string BaseUri { get; }
 
+        /// <summary>
+        /// False for sites where the classic ASP.NET-only features (built-in CSP report handler,
+        /// session fixation protection) are not available, i.e. ASP.NET Core.
+        /// </summary>
+        protected virtual bool SupportsClassicAspNetFeatures => true;
+
+        private void IgnoreIfClassicAspNetOnly()
+        {
+            if (!SupportsClassicAspNetFeatures)
+            {
+                Assert.Ignore("Only supported on classic ASP.NET.");
+            }
+        }
+
         [SetUp]
         public void Setup()
         {
@@ -664,11 +678,11 @@ namespace NWebsec.Tests.Integration
 
             var scriptCaptures = Regex.Match(body, @"<script nonce=""(.+)"">").Groups;
             Assert.AreEqual(2, scriptCaptures.Count, "Expected 2 script captures, captured " + scriptCaptures.Count);
-            var bodyScriptNonce = scriptCaptures[1].Value;
+            var bodyScriptNonce = WebUtility.HtmlDecode(scriptCaptures[1].Value);
 
             var styleCaptures = Regex.Match(body, @"<style nonce=""(.+)"">").Groups;
             Assert.AreEqual(2, styleCaptures.Count, "Expected 2 style captures, captured " + styleCaptures.Count);
-            var bodyStyleNonce = styleCaptures[1].Value;
+            var bodyStyleNonce = WebUtility.HtmlDecode(styleCaptures[1].Value);
 
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
             var expectedDirective = String.Format("script-src 'nonce-{0}';style-src 'nonce-{1}'", bodyScriptNonce, bodyStyleNonce);
@@ -678,6 +692,8 @@ namespace NWebsec.Tests.Integration
         [Test]
         public async Task CspDirectives_ReportUriBuiltinEnabled_SetsHeader()
         {
+            IgnoreIfClassicAspNetOnly();
+
             const string path = "/CspDirectives/ReportUriBuiltin";
             var testUri = Helper.GetUri(BaseUri, path);
 
@@ -742,6 +758,8 @@ namespace NWebsec.Tests.Integration
         [Test]
         public async Task Csp_ViolationReportPost_Returns204()
         {
+            IgnoreIfClassicAspNetOnly();
+
             const string path = "/WebResource.axd";
             var testUri = Helper.GetUri(BaseUri, path, "cspReport=true");
             var content =
@@ -759,6 +777,8 @@ namespace NWebsec.Tests.Integration
         [Test]
         public async Task Csp_GetOnViolationReportHandler_Returns400()
         {
+            IgnoreIfClassicAspNetOnly();
+
             const string path = "/WebResource.axd?cspReport=true ";
             var testUri = Helper.GetUri(BaseUri, path);
 
@@ -892,6 +912,7 @@ namespace NWebsec.Tests.Integration
         }
 
         [Test]
+        [Ignore("HPKP support has been removed from NWebsec.")]
         public async Task Hpkp_SetsHeader()
         {
             const string path = "/Hpkp";
@@ -908,6 +929,8 @@ namespace NWebsec.Tests.Integration
         [Test]
         public async Task SessionFixation_ReIssuesCookiesAfterAuthentication()
         {
+            IgnoreIfClassicAspNetOnly();
+
             const string sessionPath = "/SessionFixation/SetSessionValue";
             var sessionTestUri = Helper.GetUri(BaseUri, sessionPath);
 
@@ -943,6 +966,8 @@ namespace NWebsec.Tests.Integration
         [Test]
         public async Task SessionFixation_ReIssuesCookiesWhenSwitchingUsers()
         {
+            IgnoreIfClassicAspNetOnly();
+
             const string sessionPath = "/SessionFixation/SetSessionValue";
             var sessionTestUri = Helper.GetUri(BaseUri, sessionPath);
 
@@ -991,6 +1016,8 @@ namespace NWebsec.Tests.Integration
         [Test]
         public async Task SessionFixation_ReIssuesCookiesAfterLogout()
         {
+            IgnoreIfClassicAspNetOnly();
+
             const string sessionPath = "/SessionFixation/SetSessionValue";
             var sessionTestUri = Helper.GetUri(BaseUri, sessionPath);
 
