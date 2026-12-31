@@ -22,7 +22,7 @@ namespace NWebsec.Tests.Integration
         {
             var absoluteUri = new UriBuilder(baseUri);
             absoluteUri.Scheme = "https";
-            absoluteUri.Port = 4444;
+            absoluteUri.Port = 443;
 
             if (absoluteUri.Path.Equals("/")) absoluteUri.Path = path;
             else absoluteUri.Path += path;

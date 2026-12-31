@@ -202,6 +202,7 @@ namespace NWebsec.Tests.Integration
 
         //TODO
         [Test]
+        [Ignore("HPKP support has been removed from NWebsec.")]
         public async Task Hpkp_EnabledOverHttp_NoHeader()
         {
             const string path = "/Hpkp/Index";
@@ -214,6 +215,7 @@ namespace NWebsec.Tests.Integration
         }
 
         [Test]
+        [Ignore("HPKP support has been removed from NWebsec.")]
         public async Task Hpkp_EnabledOverHttps_SetsHeader()
         {
             const string path = "/Hpkp/Index";
@@ -226,6 +228,7 @@ namespace NWebsec.Tests.Integration
         }
 
         [Test]
+        [Ignore("HPKP support has been removed from NWebsec.")]
         public async Task Hpkp_EnabledNoHttpsOnly_SetsHeader()
         {
             const string path = "/Hpkp/NoHttpsOnly";
@@ -238,6 +241,7 @@ namespace NWebsec.Tests.Integration
         }
 
         [Test]
+        [Ignore("HPKP support has been removed from NWebsec.")]
         public async Task Hpkp_EnabledNoHttpsOnlyOverHttps_SetsHeader()
         {
             const string path = "/Hpkp/NoHttpsOnly";
