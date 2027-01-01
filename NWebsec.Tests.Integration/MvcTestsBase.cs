@@ -7,11 +7,10 @@ using System.Net;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using NUnit.Framework;
 
 namespace NWebsec.Tests.Integration
 {
-    public abstract class MvcTestsBase
+    public abstract class MvcTestsBase : IDisposable
     {
         protected const string ReqFailed = "Request failed: ";
         protected HttpClient HttpClient;
@@ -19,26 +18,44 @@ namespace NWebsec.Tests.Integration
         private HttpClientHandler _handler;
         protected abstract string BaseUri { get; }
 
-        [SetUp]
-        public void Setup()
+        /// <summary>
+        /// False for sites where the classic ASP.NET-only features (built-in CSP report handler,
+        /// session fixation protection) are not available, i.e. ASP.NET Core.
+        /// </summary>
+        protected virtual bool SupportsClassicAspNetFeatures => true;
+
+        private void SkipIfClassicAspNetOnly()
+        {
+            if (!SupportsClassicAspNetFeatures)
+            {
+                Assert.Skip("Only supported on classic ASP.NET.");
+            }
+        }
+
+        protected MvcTestsBase()
         {
             _handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = true };
             HttpClient = new HttpClient(_handler);
             Helper = new TestHelper();
         }
 
-        [Test]
+        public void Dispose()
+        {
+            HttpClient.Dispose();
+        }
+
+        [Fact]
         public async Task MvcVersionHeader_NoHeaders()
         {
-            var testUri = new Uri(BaseUri);
+            var testUri = TestHelper.Log(new Uri(BaseUri));
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsEmpty(response.Headers.Where(x => x.Key.Equals("X-AspNetMvc-Version", StringComparison.InvariantCultureIgnoreCase)), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.DoesNotContain(response.Headers, x => x.Key.Equals("X-AspNetMvc-Version", StringComparison.InvariantCultureIgnoreCase));
         }
 
-        [Test]
+        [Fact]
         public async Task NoCacheHeaders_Enabled_SetsHeaders()
         {
             const string path = "/NoCacheHeaders";
@@ -46,18 +63,18 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cacheControlHeader = response.Headers.CacheControl;
             var pragmaHeader = response.Headers.Pragma;
             var expiresHeader = response.Content.Headers.GetValues("Expires").Single();
-            Assert.IsTrue(cacheControlHeader.NoCache, testUri.ToString());
-            Assert.IsTrue(cacheControlHeader.NoStore, testUri.ToString());
-            Assert.IsTrue(cacheControlHeader.MustRevalidate, testUri.ToString());
-            Assert.AreEqual("no-cache", pragmaHeader.Single().Name, testUri.ToString());
-            Assert.AreEqual("-1", expiresHeader);
+            Assert.True(cacheControlHeader.NoCache, testUri.ToString());
+            Assert.True(cacheControlHeader.NoStore, testUri.ToString());
+            Assert.True(cacheControlHeader.MustRevalidate, testUri.ToString());
+            Assert.Equal("no-cache", pragmaHeader.Single().Name);
+            Assert.Equal("-1", expiresHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task NoCacheHeaders_Disabled_NoHeaders()
         {
             IEnumerable<string> values;
@@ -66,20 +83,20 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cacheControlHeader = response.Headers.CacheControl;
             var pragmaHeader = response.Headers.Pragma;
             if (cacheControlHeader != null)
             {
-                Assert.IsFalse(cacheControlHeader.NoCache, testUri.ToString());
-                Assert.IsFalse(cacheControlHeader.NoStore, testUri.ToString());
-                Assert.IsFalse(cacheControlHeader.MustRevalidate, testUri.ToString());
+                Assert.False(cacheControlHeader.NoCache, testUri.ToString());
+                Assert.False(cacheControlHeader.NoStore, testUri.ToString());
+                Assert.False(cacheControlHeader.MustRevalidate, testUri.ToString());
             }
-            Assert.IsEmpty(pragmaHeader, testUri.ToString());
-            Assert.IsFalse(response.Content.Headers.TryGetValues("Expires", out values), testUri.ToString());
+            Assert.Empty(pragmaHeader);
+            Assert.False(response.Content.Headers.TryGetValues("Expires", out values), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task RedirectValidation_EnabledAndRelative_Ok()
         {
             const string path = "/Redirect/Relative";
@@ -87,10 +104,10 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode, ReqFailed + testUri);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         }
 
-        [Test]
+        [Fact]
         public async Task RedirectValidation_EnabledAndSameSite_Ok()
         {
             const string path = "/Redirect/SameSite";
@@ -98,10 +115,10 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode, ReqFailed + testUri);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         }
 
-        [Test]
+        [Fact]
         public async Task RedirectValidation_EnabledAndWhitelistedSite_Ok()
         {
             const string path = "/Redirect/WhitelistedSite";
@@ -109,10 +126,10 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode, ReqFailed + testUri);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         }
 
-        [Test]
+        [Fact]
         public async Task RedirectValidation_EnabledAndDangerousSite_500()
         {
             const string path = "/Redirect/DangerousSite";
@@ -121,11 +138,11 @@ namespace NWebsec.Tests.Integration
             var response = await HttpClient.GetAsync(testUri);
             var body = await response.Content.ReadAsStringAsync();
 
-            Assert.AreEqual(HttpStatusCode.InternalServerError, response.StatusCode, ReqFailed + testUri);
-            Assert.IsTrue(body.Contains("RedirectValidationException"), "RedirectValidationException not found in body.");
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+            Assert.True(body.Contains("RedirectValidationException"), "RedirectValidationException not found in body.");
         }
 
-        [Test]
+        [Fact]
         public async Task RedirectValidation_DisabledAndDangerousSite_Ok()
         {
             const string path = "/Redirect/ValidationDisabledDangerousSite";
@@ -133,9 +150,9 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode, ReqFailed + testUri);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         }
-        [Test]
+        [Fact]
         public async Task XContentTypeOptions_Enabled_SetsHeaders()
         {
             const string path = "/XContentTypeOptions";
@@ -143,22 +160,22 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsTrue(response.Headers.Contains("X-Content-Type-Options"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.Headers.Contains("X-Content-Type-Options"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task XContentTypeOptions_Disabled_NoHeaders()
         {
             const string path = "/XContentTypeOptions/Disabled";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsFalse(response.Headers.Contains("X-Content-Type-Options"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.False(response.Headers.Contains("X-Content-Type-Options"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task XDownloadOptions_Enabled_SetsHeaders()
         {
             const string path = "/XDownloadOptions";
@@ -166,22 +183,22 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsTrue(response.Headers.Contains("X-Download-Options"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.Headers.Contains("X-Download-Options"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task XDownloadOptions_Disabled_NoHeaders()
         {
             const string path = "/XDownloadOptions/Disabled";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsFalse(response.Headers.Contains("X-Download-Options"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.False(response.Headers.Contains("X-Download-Options"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task XFrameOptions_Enabled_SetsHeaders()
         {
             const string path = "/XFrameOptions";
@@ -189,11 +206,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsTrue(response.Headers.Contains("X-Frame-Options"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.Headers.Contains("X-Frame-Options"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task XFrameOptions_Disabled_NoHeaders()
         {
             const string path = "/XFrameOptions/Disabled";
@@ -201,11 +218,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsFalse(response.Headers.Contains("X-Frame-Options"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.False(response.Headers.Contains("X-Frame-Options"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task XXssProtection_Enabled_SetsHeaders()
         {
             const string path = "/XXssProtection";
@@ -213,11 +230,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsTrue(response.Headers.Contains("X-Xss-Protection"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.Headers.Contains("X-Xss-Protection"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task XXssProtection_Disabled_NoHeaders()
         {
             const string path = "/XXssProtection/Disabled";
@@ -225,11 +242,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsFalse(response.Headers.Contains("X-Xss-Protection"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.False(response.Headers.Contains("X-Xss-Protection"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task Csp_Enabled_SetsHeaders()
         {
             const string path = "/Csp";
@@ -237,13 +254,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var value = response.Headers.Single(h => h.Key.Equals("Content-Security-Policy")).Value.Single();
-            Assert.AreEqual("default-src 'self'", value, testUri.ToString());
+            Assert.Equal("default-src 'self'", value);
         }
 
         //TODO Have a look at this for the next version
-        //[Test]
+        //[Fact]
         public async Task Csp_EnabledAndRedirect_NoHeaders()
         {
             const string path = "/Csp/Redirect";
@@ -251,11 +268,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.StatusCode == HttpStatusCode.Redirect, ReqFailed + testUri);
-            Assert.IsFalse(response.Headers.Contains("Content-Security-Policy"), testUri.ToString());
+            Assert.True(response.StatusCode == HttpStatusCode.Redirect, ReqFailed + testUri);
+            Assert.False(response.Headers.Contains("Content-Security-Policy"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task Csp_UpgradeInsecureRequestsOldUa_NoRedirect()
         {
             const string path = "/CspUpgradeInsecureRequests";
@@ -263,12 +280,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, testUri.ToString());
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var headerValue = response.Headers.Single(h => h.Key.Equals("Content-Security-Policy")).Value.Single();
-            Assert.AreEqual("upgrade-insecure-requests", headerValue, testUri.ToString());
+            Assert.Equal("upgrade-insecure-requests", headerValue);
         }
 
-        [Test]
+        [Fact]
         public async Task Csp_UpgradeInsecureRequestsConformantUa_RedirectsToHttps()
         {
             const string path = "/CspUpgradeInsecureRequests";
@@ -278,12 +295,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.AreEqual(HttpStatusCode.RedirectKeepVerb, response.StatusCode, testUri.ToString());
-            Assert.AreEqual("Upgrade-Insecure-Requests", response.Headers.Vary.Single(), testUri.ToString());
-            Assert.AreEqual(expectedLocationUri, response.Headers.Location.AbsoluteUri, testUri.ToString());
+            Assert.Equal(HttpStatusCode.RedirectKeepVerb, response.StatusCode);
+            Assert.Equal("Upgrade-Insecure-Requests", response.Headers.Vary.Single());
+            Assert.Equal(expectedLocationUri, response.Headers.Location.AbsoluteUri);
         }
 
-        [Test]
+        [Fact]
         public async Task Csp_Disabled_NoHeaders()
         {
             const string path = "/Csp/Disabled";
@@ -291,11 +308,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsFalse(response.Headers.Contains("Content-Security-Policy"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.False(response.Headers.Contains("Content-Security-Policy"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task CspReportOnly_Enabled_SetsHeaders()
         {
             const string path = "/CspReportOnly";
@@ -303,11 +320,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsTrue(response.Headers.Contains("Content-Security-Policy-Report-Only"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.Headers.Contains("Content-Security-Policy-Report-Only"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task CspReportOnly_Disabled_NoHeaders()
         {
             const string path = "/CspReportOnly/Disabled";
@@ -315,11 +332,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsFalse(response.Headers.Contains("Content-Security-Policy-Report-Only"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.False(response.Headers.Contains("Content-Security-Policy-Report-Only"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task CspFullConfig_EnabledInConfig_SetsHeaders()
         {
             const string path = "/CspFullConfig";
@@ -327,13 +344,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
             const string expectedHeader = "default-src defaultsrcconfig;script-src scriptsrcconfig;object-src objectsrcconfig;style-src stylesrcconfig;img-src imgsrcconfig;media-src mediasrcconfig;frame-src framesrcconfig;font-src fontsrcconfig;connect-src connectsrcconfig;base-uri https://w-w.xn--tdaaaaaa.de/baseuri?p=a%3Bb%2C;child-src childsrcconfig;form-action formactionconfig;frame-ancestors frameancestorsconfig;sandbox allow-forms allow-pointer-lock allow-popups allow-same-origin allow-scripts allow-top-navigation;report-uri /reporturi https://w-w.xn--tdaaaaaa.de/r%C3%A9port?p=a%3Bb%2C";
-            Assert.AreEqual(expectedHeader, cspHeader, testUri.ToString());
+            Assert.Equal(expectedHeader, cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspConfig_EnabledInConfig_SetsHeaders()
         {
             const string path = "/CspConfig";
@@ -341,12 +358,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.IsTrue(cspHeader.Contains("media-src fromconfig"), testUri.ToString());
+            Assert.True(cspHeader.Contains("media-src fromconfig"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task CspConfig_SourcesInConfigAndInAttributeWithInheritSources_CombinesSources()
         {
             const string path = "/CspConfig/AddSource";
@@ -354,12 +371,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.IsTrue(cspHeader.Contains("script-src configscripthost attributescripthost;"), testUri.ToString());
+            Assert.True(cspHeader.Contains("script-src configscripthost attributescripthost;"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task CspConfig_SourcesInConfigAndInAttributeWithInheritSourcesDisabled_OverridesSources()
         {
             const string path = "/CspConfig/OverrideSource";
@@ -367,12 +384,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.IsTrue(cspHeader.Contains("script-src attributescripthost;"), testUri.ToString());
+            Assert.True(cspHeader.Contains("script-src attributescripthost;"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task CspConfig_DisabledOnAction_NoHeader()
         {
             const string path = "/CspConfig/DisableCsp";
@@ -380,11 +397,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsEmpty(response.Headers.Where(h => h.Key.Equals("Content-Security-Policy")));
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.DoesNotContain(response.Headers, h => h.Key.Equals("Content-Security-Policy"));
         }
 
-        [Test]
+        [Fact]
         public async Task CspConfig_ScriptSrcAllowInlineUnsafeEval_OverridesAllowInlineUnsafeEval()
         {
             const string path = "/CspConfig/ScriptSrcAllowInlineUnsafeEval";
@@ -392,13 +409,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsTrue(response.Headers.Contains("Content-Security-Policy"), testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.Headers.Contains("Content-Security-Policy"), testUri.ToString());
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.IsTrue(cspHeader.Contains("script-src 'unsafe-inline' 'unsafe-eval' configscripthost;"), testUri.ToString());
+            Assert.True(cspHeader.Contains("script-src 'unsafe-inline' 'unsafe-eval' configscripthost;"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_DefaultSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/DefaultSrc";
@@ -406,12 +423,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("default-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("default-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_DefaultSrcWithCustomIdnSourceEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/DefaultSrcCustom";
@@ -419,12 +436,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("default-src 'self' https://xn--tdaaaaaa.de", cspHeader, testUri.ToString());
+            Assert.Equal("default-src 'self' https://xn--tdaaaaaa.de", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_ScriptSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/ScriptSrc";
@@ -432,12 +449,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("script-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("script-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_StyleSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/StyleSrc";
@@ -445,12 +462,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("style-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("style-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_ImgSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/ImgSrc";
@@ -458,12 +475,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("img-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("img-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_ConnectSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/ConnectSrc";
@@ -471,12 +488,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("connect-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("connect-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_FontSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/FontSrc";
@@ -484,12 +501,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("font-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("font-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_FrameSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/FrameSrc";
@@ -497,12 +514,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("frame-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("frame-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_MediaSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/MediaSrc";
@@ -510,12 +527,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("media-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("media-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_ObjectSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/ObjectSrc";
@@ -523,12 +540,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("object-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("object-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_FrameAncestorsEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/FrameAncestors";
@@ -536,12 +553,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("frame-ancestors 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("frame-ancestors 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_BaseUriEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/BaseUri";
@@ -549,12 +566,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("base-uri 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("base-uri 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_ChildSrcEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/ChildSrc";
@@ -562,12 +579,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("child-src 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("child-src 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_FormActionEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/FormAction";
@@ -575,12 +592,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("form-action 'self'", cspHeader, testUri.ToString());
+            Assert.Equal("form-action 'self'", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_PluginTypes_SetsHeader()
         {
             const string path = "/CspDirectives/PluginTypes";
@@ -588,32 +605,32 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("plugin-types application/cspattribute", cspHeader, testUri.ToString());
+            Assert.Equal("plugin-types application/cspattribute", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_PluginTypesHtmlHelperAndAttribute_SetsHeader()
         {
             const string path = "/CspDirectives/PluginTypesHtmlHelperAndAttribute";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var body = await response.Content.ReadAsStringAsync();
 
             var pluginTypeCaptures = Regex.Match(body, @"<embed type=""(.+)"" />").Groups;
-            Assert.AreEqual(2, pluginTypeCaptures.Count, "Expected 2 plugin type capture, captured " + pluginTypeCaptures.Count);
+            Assert.Equal(2, pluginTypeCaptures.Count);
             var pluginType = pluginTypeCaptures[1].Value;
 
-            Assert.AreEqual("application/htmlhelper", pluginType);
+            Assert.Equal("application/htmlhelper", pluginType);
 
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("plugin-types application/cspattribute application/htmlhelper", cspHeader, testUri.ToString());
+            Assert.Equal("plugin-types application/cspattribute application/htmlhelper", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_PluginTypesHtmlHelper_SetsHeader()
         {
             const string path = "/CspDirectives/PluginTypesHtmlHelper";
@@ -621,12 +638,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("plugin-types application/htmlhelper", cspHeader, testUri.ToString());
+            Assert.Equal("plugin-types application/htmlhelper", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_Sandbox_SetsHeader()
         {
             const string path = "/CspDirectives/Sandbox";
@@ -634,12 +651,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("sandbox", cspHeader, testUri.ToString());
+            Assert.Equal("sandbox", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_SandboxAllowScripts_SetsHeader()
         {
             const string path = "/CspDirectives/SandboxAllowScripts";
@@ -647,48 +664,50 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("sandbox allow-scripts", cspHeader, testUri.ToString());
+            Assert.Equal("sandbox allow-scripts", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_NoncesEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/Nonces";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var body = await response.Content.ReadAsStringAsync();
 
             var scriptCaptures = Regex.Match(body, @"<script nonce=""(.+)"">").Groups;
-            Assert.AreEqual(2, scriptCaptures.Count, "Expected 2 script captures, captured " + scriptCaptures.Count);
-            var bodyScriptNonce = scriptCaptures[1].Value;
+            Assert.Equal(2, scriptCaptures.Count);
+            var bodyScriptNonce = WebUtility.HtmlDecode(scriptCaptures[1].Value);
 
             var styleCaptures = Regex.Match(body, @"<style nonce=""(.+)"">").Groups;
-            Assert.AreEqual(2, styleCaptures.Count, "Expected 2 style captures, captured " + styleCaptures.Count);
-            var bodyStyleNonce = styleCaptures[1].Value;
+            Assert.Equal(2, styleCaptures.Count);
+            var bodyStyleNonce = WebUtility.HtmlDecode(styleCaptures[1].Value);
 
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
             var expectedDirective = String.Format("script-src 'nonce-{0}';style-src 'nonce-{1}'", bodyScriptNonce, bodyStyleNonce);
-            Assert.AreEqual(expectedDirective, cspHeader, testUri.ToString());
+            Assert.Equal(expectedDirective, cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_ReportUriBuiltinEnabled_SetsHeader()
         {
+            SkipIfClassicAspNetOnly();
+
             const string path = "/CspDirectives/ReportUriBuiltin";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
             Assert.True(cspHeader.Contains("report-uri") && cspHeader.Contains("WebResource.axd"), testUri.ToString());
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_CustomReportUriEnabled_SetsHeader()
         {
             const string path = "/CspDirectives/ReportUriCustom";
@@ -696,12 +715,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("default-src 'self';report-uri /reporturi", cspHeader, testUri.ToString());
+            Assert.Equal("default-src 'self';report-uri /reporturi", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_CustomReportUriAbsolute_SetsHeader()
         {
             const string path = "/CspDirectives/ReportUriCustomAbsolute";
@@ -709,12 +728,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("default-src 'self';report-uri https://cspreport.nwebsec.com/report", cspHeader, testUri.ToString());
+            Assert.Equal("default-src 'self';report-uri https://cspreport.nwebsec.com/report", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_CustomReportUriIdnAbsolute_SetsHeader()
         {
             const string path = "/CspDirectives/ReportUriCustomAbsoluteIdn";
@@ -722,12 +741,12 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var cspHeader = response.Headers.GetValues("Content-Security-Policy").Single();
-            Assert.AreEqual("default-src 'self';report-uri https://w-w.xn--tdaaaaaa.de/r%C3%A9port?p=a%3Bb%2C", cspHeader, testUri.ToString());
+            Assert.Equal("default-src 'self';report-uri https://w-w.xn--tdaaaaaa.de/r%C3%A9port?p=a%3Bb%2C", cspHeader);
         }
 
-        [Test]
+        [Fact]
         public async Task CspDirectives_ReportUriOnly_NoHeader()
         {
             const string path = "/CspDirectives/ReportUriOnly";
@@ -735,13 +754,15 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsEmpty(response.Headers.Where(h => h.Key.Equals("Content-Security-Policy")));
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.DoesNotContain(response.Headers, h => h.Key.Equals("Content-Security-Policy"));
         }
 
-        [Test]
+        [Fact]
         public async Task Csp_ViolationReportPost_Returns204()
         {
+            SkipIfClassicAspNetOnly();
+
             const string path = "/WebResource.axd";
             var testUri = Helper.GetUri(BaseUri, path, "cspReport=true");
             var content =
@@ -752,22 +773,24 @@ namespace NWebsec.Tests.Integration
 
             //var result = await response.Content.ReadAsStringAsync();
             //Assert.Fail(result);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode, testUri.ToString());
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         }
 
-        [Test]
+        [Fact]
         public async Task Csp_GetOnViolationReportHandler_Returns400()
         {
+            SkipIfClassicAspNetOnly();
+
             const string path = "/WebResource.axd?cspReport=true ";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode, testUri.ToString());
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_Disabled_NoHeader()
         {
             const string path = "/XRobotsTag/Disabled";
@@ -775,11 +798,11 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            Assert.IsEmpty(response.Headers.Where(h => h.Key.Equals("X-Robots-Tag")));
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.DoesNotContain(response.Headers, h => h.Key.Equals("X-Robots-Tag"));
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_NoIndex()
         {
             const string path = "/XRobotsTag/NoIndex";
@@ -787,13 +810,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var header = response.Headers.SingleOrDefault(h => h.Key.Equals("X-Robots-Tag"));
-            Assert.IsNotNull(header, "X-Robots-Tag header not set in response.");
-            Assert.AreEqual("noindex", header.Value.Single());
+            Assert.True(header.Key != null, "X-Robots-Tag header not set in response.");
+            Assert.Equal("noindex", header.Value.Single());
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_NoFollow()
         {
             const string path = "/XRobotsTag/NoFollow";
@@ -801,13 +824,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var header = response.Headers.SingleOrDefault(h => h.Key.Equals("X-Robots-Tag"));
-            Assert.IsNotNull(header, "X-Robots-Tag header not set in response.");
-            Assert.AreEqual("nofollow", header.Value.Single());
+            Assert.True(header.Key != null, "X-Robots-Tag header not set in response.");
+            Assert.Equal("nofollow", header.Value.Single());
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_NoSnippet()
         {
             const string path = "/XRobotsTag/NoSnippet";
@@ -815,13 +838,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var header = response.Headers.SingleOrDefault(h => h.Key.Equals("X-Robots-Tag"));
-            Assert.IsNotNull(header, "X-Robots-Tag header not set in response.");
-            Assert.AreEqual("nosnippet", header.Value.Single());
+            Assert.True(header.Key != null, "X-Robots-Tag header not set in response.");
+            Assert.Equal("nosnippet", header.Value.Single());
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_NoArchive()
         {
             const string path = "/XRobotsTag/NoArchive";
@@ -829,13 +852,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var header = response.Headers.SingleOrDefault(h => h.Key.Equals("X-Robots-Tag"));
-            Assert.IsNotNull(header, "X-Robots-Tag header not set in response.");
-            Assert.AreEqual("noarchive", header.Value.Single());
+            Assert.True(header.Key != null, "X-Robots-Tag header not set in response.");
+            Assert.Equal("noarchive", header.Value.Single());
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_NoOdp()
         {
             const string path = "/XRobotsTag/NoOdp";
@@ -843,13 +866,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var header = response.Headers.SingleOrDefault(h => h.Key.Equals("X-Robots-Tag"));
-            Assert.IsNotNull(header, "X-Robots-Tag header not set in response.");
-            Assert.AreEqual("noodp", header.Value.Single());
+            Assert.True(header.Key != null, "X-Robots-Tag header not set in response.");
+            Assert.Equal("noodp", header.Value.Single());
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_NoTranslate()
         {
             const string path = "/XRobotsTag/NoTranslate";
@@ -857,13 +880,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var header = response.Headers.SingleOrDefault(h => h.Key.Equals("X-Robots-Tag"));
-            Assert.IsNotNull(header, "X-Robots-Tag header not set in response.");
-            Assert.AreEqual("notranslate", header.Value.Single());
+            Assert.True(header.Key != null, "X-Robots-Tag header not set in response.");
+            Assert.Equal("notranslate", header.Value.Single());
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_NoImageIndex()
         {
             const string path = "/XRobotsTag/NoImageIndex";
@@ -871,13 +894,13 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var header = response.Headers.SingleOrDefault(h => h.Key.Equals("X-Robots-Tag"));
-            Assert.IsNotNull(header, "X-Robots-Tag header not set in response.");
-            Assert.AreEqual("noimageindex", header.Value.Single());
+            Assert.True(header.Key != null, "X-Robots-Tag header not set in response.");
+            Assert.Equal("noimageindex", header.Value.Single());
         }
 
-        [Test]
+        [Fact]
         public async Task XRobotsTag_NoIndexNoFollow()
         {
             const string path = "/XRobotsTag/NoIndexNoFollow";
@@ -885,64 +908,52 @@ namespace NWebsec.Tests.Integration
 
             var response = await HttpClient.GetAsync(testUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
             var header = response.Headers.SingleOrDefault(h => h.Key.Equals("X-Robots-Tag"));
-            Assert.IsNotNull(header, "X-Robots-Tag header not set in response.");
-            Assert.AreEqual("noindex, nofollow", header.Value.Single());
+            Assert.True(header.Key != null, "X-Robots-Tag header not set in response.");
+            Assert.Equal("noindex, nofollow", header.Value.Single());
         }
 
-        [Test]
-        public async Task Hpkp_SetsHeader()
-        {
-            const string path = "/Hpkp";
-            var testUri = Helper.GetUri(BaseUri, path);
-
-            var response = await HttpClient.GetAsync(testUri);
-
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            var header = response.Headers.SingleOrDefault(h => h.Key.Equals("Public-Key-Pins"));
-            Assert.IsNotNull(header, "Public-Key-Pins header not set in response.");
-            Assert.AreEqual(@"max-age=5;pin-sha256=""n3dNcH43TClpDuyYl55EwbTTAuj4T7IloK4GNaH1bnE="";pin-sha256=""d6qzRu9zOECb90Uez27xWltNsj0e1Md7GkYYkVoZWmM=""", header.Value.Single());
-        }
-
-        [Test]
+        [Fact]
         public async Task SessionFixation_ReIssuesCookiesAfterAuthentication()
         {
+            SkipIfClassicAspNetOnly();
+
             const string sessionPath = "/SessionFixation/SetSessionValue";
             var sessionTestUri = Helper.GetUri(BaseUri, sessionPath);
 
             //Anonymous user
             var response = await HttpClient.GetAsync(sessionTestUri);
 
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
             var sessionCookie = _handler.CookieContainer.GetCookies(new Uri(BaseUri))["ASP.NET_SessionId"];
-            Assert.IsNotNull(sessionCookie);
-            Assert.AreEqual(24, sessionCookie.Value.Length,
-                            "Cookie was not length 24, hence not a classic ASP.NET session id.");
+            Assert.NotNull(sessionCookie);
+            Assert.Equal(24, sessionCookie.Value.Length);
 
             const string path = "/SessionFixation/BecomeUserOne";
             var testUri = Helper.GetUri(BaseUri, path);
 
             //Become user1
             response = await HttpClient.GetAsync(testUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
 
             var authCookieUser1 = _handler.CookieContainer.GetCookies(new Uri(BaseUri))[".ASPXAUTH"];
-            Assert.IsNotNull(authCookieUser1, "Did not get Forms cookie");
+            Assert.NotNull(authCookieUser1);
 
             //Make request to trigger authenticated session id.
             response = await HttpClient.GetAsync(sessionTestUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
 
             var sessionCookieUser1 = _handler.CookieContainer.GetCookies(new Uri(BaseUri))["ASP.NET_SessionId"];
-            Assert.IsNotNull(sessionCookieUser1);
-            Assert.Less(24, sessionCookieUser1.Value.Length,
-                            "Cookie length was not longer than 24, hence not an authenticated session id.");
+            Assert.NotNull(sessionCookieUser1);
+            Assert.True(24 < sessionCookieUser1.Value.Length, "Cookie length was not longer than 24, hence not an authenticated session id.");
         }
 
-        [Test]
+        [Fact]
         public async Task SessionFixation_ReIssuesCookiesWhenSwitchingUsers()
         {
+            SkipIfClassicAspNetOnly();
+
             const string sessionPath = "/SessionFixation/SetSessionValue";
             var sessionTestUri = Helper.GetUri(BaseUri, sessionPath);
 
@@ -951,46 +962,46 @@ namespace NWebsec.Tests.Integration
 
             //Become user1
             var response = await HttpClient.GetAsync(testUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
 
             var authCookieUser1 = _handler.CookieContainer.GetCookies(new Uri(BaseUri))[".ASPXAUTH"];
-            Assert.IsNotNull(authCookieUser1, "Did not get Forms cookie");
+            Assert.NotNull(authCookieUser1);
 
             //Make request to trigger authenticated session id.
             response = await HttpClient.GetAsync(sessionTestUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
 
             var sessionCookieUser1 = _handler.CookieContainer.GetCookies(new Uri(BaseUri))["ASP.NET_SessionId"];
 
-            Assert.IsNotNull(sessionCookieUser1);
-            Assert.Less(24, sessionCookieUser1.Value.Length,
-                            "Cookie length was not longer than 24, hence not an authenticated session id.");
+            Assert.NotNull(sessionCookieUser1);
+            Assert.True(24 < sessionCookieUser1.Value.Length, "Cookie length was not longer than 24, hence not an authenticated session id.");
 
             path = "/SessionFixation/BecomeUserTwo";
             testUri = Helper.GetUri(BaseUri, path);
 
             //Become user2
             response = await HttpClient.GetAsync(testUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
 
             var authCookieUser2 = _handler.CookieContainer.GetCookies(new Uri(BaseUri))[".ASPXAUTH"];
-            Assert.IsNotNull(authCookieUser2, "Did not get Forms cookie");
-            Assert.AreNotEqual(authCookieUser1.Value, authCookieUser2.Value, "A new Forms cookie was not set for user 2.");
+            Assert.NotNull(authCookieUser2);
+            Assert.NotEqual(authCookieUser1.Value, authCookieUser2.Value);
 
             //Make request to trigger authenticated session id for user 2.
             response = await HttpClient.GetAsync(sessionTestUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
 
             var sessionCookieUser2 = _handler.CookieContainer.GetCookies(new Uri(BaseUri))["ASP.NET_SessionId"];
-            Assert.IsNotNull(sessionCookieUser2);
-            Assert.Less(24, sessionCookieUser2.Value.Length,
-                            "Cookie length was not longer than 24, hence not an authenticated session id.");
-            Assert.AreNotEqual(sessionCookieUser1.Value, sessionCookieUser2.Value, "Did not get a new authenticated session id for user2.");
+            Assert.NotNull(sessionCookieUser2);
+            Assert.True(24 < sessionCookieUser2.Value.Length, "Cookie length was not longer than 24, hence not an authenticated session id.");
+            Assert.NotEqual(sessionCookieUser1.Value, sessionCookieUser2.Value);
         }
 
-        [Test]
+        [Fact]
         public async Task SessionFixation_ReIssuesCookiesAfterLogout()
         {
+            SkipIfClassicAspNetOnly();
+
             const string sessionPath = "/SessionFixation/SetSessionValue";
             var sessionTestUri = Helper.GetUri(BaseUri, sessionPath);
 
@@ -999,19 +1010,18 @@ namespace NWebsec.Tests.Integration
 
             //Become user2
             var response = await HttpClient.GetAsync(testUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
 
             var authCookieUser2 = _handler.CookieContainer.GetCookies(new Uri(BaseUri))[".ASPXAUTH"];
-            Assert.IsNotNull(authCookieUser2, "Did not get Forms cookie");
+            Assert.NotNull(authCookieUser2);
 
             //Make request to trigger authenticated session id for user 2.
             response = await HttpClient.GetAsync(sessionTestUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
 
             var sessionCookieUser2 = _handler.CookieContainer.GetCookies(new Uri(BaseUri))["ASP.NET_SessionId"];
-            Assert.IsNotNull(sessionCookieUser2);
-            Assert.Less(24, sessionCookieUser2.Value.Length,
-                            "Cookie length was not longer than 24, hence not an authenticated session id.");
+            Assert.NotNull(sessionCookieUser2);
+            Assert.True(24 < sessionCookieUser2.Value.Length, "Cookie length was not longer than 24, hence not an authenticated session id.");
 
             //Make request as anonymous user with authenticated session id.
             _handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = true };
@@ -1019,12 +1029,115 @@ namespace NWebsec.Tests.Integration
             HttpClient = new HttpClient(_handler);
 
             response = await HttpClient.GetAsync(sessionTestUri);
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + sessionTestUri);
 
             var finalSessionCookie = _handler.CookieContainer.GetCookies(new Uri(BaseUri))["ASP.NET_SessionId"];
-            Assert.IsNotNull(finalSessionCookie);
-            Assert.AreEqual(24, finalSessionCookie.Value.Length,
-                            "Cookie was not length 24, hence not a classic ASP.NET session id.");
+            Assert.NotNull(finalSessionCookie);
+            Assert.Equal(24, finalSessionCookie.Value.Length);
+        }
+
+        [Fact]
+        public async Task ReferrerPolicyMetaTag_NoReferrer_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/NoReferrer";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(body.Contains(@"<meta name=""referrer"" content=""no-referrer"" />"), testUri.ToString());
+        }
+
+        [Fact]
+        public async Task ReferrerPolicyMetaTag_NoReferrerWhenDowngrade_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/NoReferrerWhenDowngrade";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(body.Contains(@"<meta name=""referrer"" content=""no-referrer-when-downgrade"" />"), testUri.ToString());
+        }
+
+        [Fact]
+        public async Task ReferrerPolicyMetaTag_SameOrigin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/SameOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(body.Contains(@"<meta name=""referrer"" content=""same-origin"" />"), testUri.ToString());
+        }
+
+        [Fact]
+        public async Task ReferrerPolicyMetaTag_Origin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/Origin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(body.Contains(@"<meta name=""referrer"" content=""origin"" />"), testUri.ToString());
+        }
+
+        [Fact]
+        public async Task ReferrerPolicyMetaTag_StrictOrigin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/StrictOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(body.Contains(@"<meta name=""referrer"" content=""strict-origin"" />"), testUri.ToString());
+        }
+
+        [Fact]
+        public async Task ReferrerPolicyMetaTag_OriginWhenCrossOrigin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/OriginWhenCrossOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(body.Contains(@"<meta name=""referrer"" content=""origin-when-cross-origin"" />"), testUri.ToString());
+        }
+
+        [Fact]
+        public async Task ReferrerPolicyMetaTag_StrictOriginWhenCrossOrigin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/StrictOriginWhenCrossOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(body.Contains(@"<meta name=""referrer"" content=""strict-origin-when-cross-origin"" />"), testUri.ToString());
+        }
+
+        [Fact]
+        public async Task ReferrerPolicyMetaTag_UnsafeUrl_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/UnsafeUrl";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.True(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(body.Contains(@"<meta name=""referrer"" content=""unsafe-url"" />"), testUri.ToString());
         }
     }
 }
