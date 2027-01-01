@@ -22,23 +22,6 @@ namespace Mvc5owin
             app.Map("/Hsts/Index", b => b.UseHsts(options => options.MaxAge(days: 30).IncludeSubdomains()));
             app.Map("/Hsts/NoHttpsOnly", b => b.UseHsts(options => options.MaxAge(days: 30).IncludeSubdomains().AllResponses()));
             app.Map("/Hsts/UpgradeInsecureRequests", b => b.UseHsts(options => options.MaxAge(days: 30).UpgradeInsecureRequests()));
-            
-            app.Map("/Hpkp/Index", b => b.UseHpkp(options =>
-            {
-                options.MaxAge(days: 30)
-                    .IncludeSubdomains()
-                    .PinCertificate("8f 43 28 8a d2 72 f3 10 3b 6f b1 42 84 85 ea 30 14 c0 bc fe", storeName: StoreName.Root)
-                    .Sha256Pins("d6qzRu9zOECb90Uez27xWltNsj0e1Md7GkYYkVoZWmM=",
-                        "E9CZ9INDbd+2eRQozYqqbQ2yXLVKB9+xcprMF+44U1g=");
-            }));
-            app.Map("/Hpkp/NoHttpsOnly", b => b.UseHpkp(options =>
-            {
-                options.MaxAge(days: 30)
-                    .IncludeSubdomains()
-                    .AllResponses()
-                    .Sha256Pins("d6qzRu9zOECb90Uez27xWltNsj0e1Md7GkYYkVoZWmM=",
-                        "E9CZ9INDbd+2eRQozYqqbQ2yXLVKB9+xcprMF+44U1g=");
-            }));
 
             app.Map("/CspUpgradeInsecureRequests", b => b.UseCsp(options => options.UpgradeInsecureRequests()));
 
@@ -75,7 +58,7 @@ namespace Mvc5owin
                 .ScriptSources(s => s.CustomSources("configscripthost"))
                 .MediaSources(s => s.CustomSources("fromconfig"))
                 );
-            
+
             app.UseRedirectValidation(options => options.AllowedDestinations("https://www.nwebsec.com", "https://nwebsec.codeplex.com/path"));
 
         }

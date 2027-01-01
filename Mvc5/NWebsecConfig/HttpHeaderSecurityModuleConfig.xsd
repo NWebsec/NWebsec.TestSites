@@ -7,59 +7,6 @@
       <xs:enumeration value="true" />
     </xs:restriction>
   </xs:simpleType>
-  <xs:simpleType name="HpkpStoreLocationEnum">
-    <xs:restriction base="xs:normalizedString">
-      <xs:enumeration value="CurrentUser">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store used by the current user.</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-      <xs:enumeration value="LocalMachine">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store assigned to the local machine.</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-    </xs:restriction>
-  </xs:simpleType>
-  <xs:simpleType name="HpkpStoreNameEnum">
-    <xs:restriction base="xs:normalizedString">
-      <xs:enumeration value="AddressBook ">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store for other users.</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-      <xs:enumeration value="AuthRoot">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store for third-party certificate authorities (CAs).</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-      <xs:enumeration value="CertificateAuthority">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store for intermediate certificate authorities (CAs).</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-      <xs:enumeration value="My">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store for personal certificates.</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-      <xs:enumeration value="Root">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store for trusted root certificate authorities (CAs).</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-      <xs:enumeration value="TrustedPeople">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store for directly trusted people and resources.</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-      <xs:enumeration value="TrustedPublisher">
-        <xs:annotation>
-          <xs:documentation>The X.509 certificate store for directly trusted publishers.</xs:documentation>
-        </xs:annotation>
-      </xs:enumeration>
-    </xs:restriction>
-  </xs:simpleType>
   <xs:simpleType name="XFrameOptionsEnumType">
     <xs:restriction base="xs:normalizedString">
       <xs:enumeration value="Deny">
@@ -94,6 +41,50 @@
       <xs:enumeration value="Disabled">
         <xs:annotation>
           <xs:documentation>The X-Xss-Protection header should not be set in the HTTP response.</xs:documentation>
+        </xs:annotation>
+      </xs:enumeration>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="ReferrerPolicyDirectives">
+    <xs:restriction base="xs:normalizedString">
+      <xs:enumeration value="no-referrer">
+        <xs:annotation>
+          <xs:documentation>The Referer header will be omitted entirely. No referrer information is sent along with requests.</xs:documentation>
+        </xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="no-referrer-when-downgrade">
+        <xs:annotation>
+          <xs:documentation>This is the user agent's default behavior if no policy is specified. The origin is sent as a referrer when the protocol security level stays the same (HTTPS->HTTPS), but isn't sent to a less secure destination (HTTPS->HTTP).</xs:documentation>
+        </xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="origin">
+        <xs:annotation>
+          <xs:documentation>Only send the origin of the document as the referrer in all cases. The document https://example.com/page.html will send the referrer https://example.com/. </xs:documentation>
+        </xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="origin-when-cross-origin">
+        <xs:annotation>
+          <xs:documentation>Send a full URL when performing a same-origin request, but only send the origin of the document for other cases.</xs:documentation>
+        </xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="same-origin">
+        <xs:annotation>
+          <xs:documentation>A referrer will be sent for same-site origins, but cross-origin requests will contain no referrer information.</xs:documentation>
+        </xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="strict-origin">
+        <xs:annotation>
+          <xs:documentation>Only send the origin of the document as the referrer to a-priori as-much-secure destination (HTTPS-&gt;HTTPS), but don't send it to a less secure destination (HTTPS-&gt;HTTP).</xs:documentation>
+        </xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="strict-origin-when-cross-origin">
+        <xs:annotation>
+          <xs:documentation>Send a full URL when performing a same-origin request, only send the origin of the document to a-priori as-much-secure destination (HTTPS-&gt;HTTPS), and send no header to a less secure destination (HTTPS-&gt;HTTP).</xs:documentation>
+        </xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="unsafe-url">
+        <xs:annotation>
+          <xs:documentation>Send a full URL when performing a same-origin or cross-origin request. This policy is best avoided since it will leak origins and paths from TLS-protected resources to insecure origins.</xs:documentation>
         </xs:annotation>
       </xs:enumeration>
     </xs:restriction>
@@ -220,6 +211,23 @@
                   </xs:attribute>
                 </xs:complexType>
               </xs:element>
+              <xs:element name="referrer-Policy" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                  <xs:documentation>Specifies whether the Referrer-Policy security header should be set in the HTTP responses.</xs:documentation>
+                </xs:annotation>
+                <xs:complexType>
+                  <xs:attribute name="enabled" type="simple_boolean" use="required">
+                    <xs:annotation>
+                      <xs:documentation>This attribute is required.</xs:documentation>
+                    </xs:annotation>
+                  </xs:attribute>
+                  <xs:attribute name="policy" type="ReferrerPolicyDirectives" use="required">
+                    <xs:annotation>
+                      <xs:documentation>Specifies the referrer policy. This attribute is required.</xs:documentation>
+                    </xs:annotation>
+                  </xs:attribute>
+                </xs:complexType>
+              </xs:element>
               <xs:element name="strict-Transport-Security" minOccurs="0" maxOccurs="1">
                 <xs:annotation>
                   <xs:documentation>Specifies whether the Strict-Transport-Security security header should be set in the HTTP responses.</xs:documentation>
@@ -293,16 +301,6 @@
                   </xs:attribute>
                 </xs:complexType>
               </xs:element>
-              <xs:element name="public-Key-Pins" minOccurs="0" maxOccurs="1" type="hpkpConfigElement">
-                <xs:annotation>
-                  <xs:documentation>Specifies whether the Public-Key-Pins (HPKP) security header should be set in the HTTP responses.</xs:documentation>
-                </xs:annotation>
-              </xs:element>
-              <xs:element name="public-Key-Pins-Report-Only" minOccurs="0" maxOccurs="1" type="hpkpConfigElement">
-                <xs:annotation>
-                  <xs:documentation>Specifies whether the Public-Key-Pins-Report-Only (HPKP-RO) security header should be set in the HTTP responses.</xs:documentation>
-                </xs:annotation>
-              </xs:element>
               <xs:element name="content-Security-Policy" minOccurs="0" maxOccurs="1">
                 <xs:annotation>
                   <xs:documentation>Configures the Content-Security-Policy header.</xs:documentation>
@@ -335,78 +333,6 @@
       </xs:all>
     </xs:complexType>
   </xs:element>
-    <xs:complexType name="hpkpConfigElement">
-      <xs:all>
-        <xs:element name="certificates" minOccurs="0" maxOccurs="1" type="hpkpCertsElement">
-          <xs:annotation>
-            <xs:documentation>Specifies one or more certs that should be pinned.</xs:documentation>
-          </xs:annotation>
-        </xs:element>
-        <xs:element name="pins" minOccurs="0" maxOccurs="1" type="hpkpPinsElement">
-          <xs:annotation>
-            <xs:documentation>Specifies one or more pins.</xs:documentation>
-          </xs:annotation>
-        </xs:element>
-      </xs:all>
-      <xs:attribute name="max-age" type="xs:string" use="required">
-        <xs:annotation>
-          <xs:documentation>This attribute is required. Specifies for how long the browser should enforce HPKP. Expects a TimeSpan string.</xs:documentation>
-        </xs:annotation>
-      </xs:attribute>
-      <xs:attribute name="includeSubdomains" type="simple_boolean" use="optional">
-        <xs:annotation>
-          <xs:documentation>Optional. Specifies whether HPKP also applies to subdomains. The default is false.</xs:documentation>
-        </xs:annotation>
-      </xs:attribute>
-      <xs:attribute name="httpsOnly" type="simple_boolean" use="optional">
-        <xs:annotation>
-          <xs:documentation>Optional. Specifies that the HPKP header should be set for HTTPS requests only. The default is true.</xs:documentation>
-        </xs:annotation>
-      </xs:attribute>
-      <xs:attribute name="report-uri" type="xs:string" use="optional">
-        <xs:annotation>
-          <xs:documentation>This attribute is optional. Specifies a report URI where pin validation failures should be reported.</xs:documentation>
-        </xs:annotation>
-      </xs:attribute>
-    </xs:complexType>
-  <xs:complexType name="hpkpCertsElement">
-    <xs:choice minOccurs="0" maxOccurs="unbounded">
-      <xs:element name="add" type="hpkpCert" />
-      <xs:element name="remove" type="hpkpCert" />
-      <xs:element name="clear"/>
-    </xs:choice>
-  </xs:complexType>
-  <xs:complexType name="hpkpCert">
-    <xs:attribute name="thumbprint" type="xs:hexBinary" use="required">
-      <xs:annotation>
-        <xs:documentation>This attribute is required. Specifies the thumbprint for the certificate to pin.</xs:documentation>
-      </xs:annotation>
-    </xs:attribute>
-    <xs:attribute name="storeLocation" type="HpkpStoreLocationEnum" use="optional">
-      <xs:annotation>
-        <xs:documentation>This attribute is optional. Specifies the location of the X.509 certificate store. The default is LocalMachine.</xs:documentation>
-      </xs:annotation>
-    </xs:attribute>
-    <xs:attribute name="storeName" type="HpkpStoreNameEnum" use="optional">
-      <xs:annotation>
-        <xs:documentation>This attribute is optional. Specifies the name of the X.509 certificate store to open. The default is My.</xs:documentation>
-      </xs:annotation>
-    </xs:attribute>
-  </xs:complexType>
-  <xs:complexType name="hpkpPinsElement">
-    <xs:choice minOccurs="0" maxOccurs="unbounded">
-      <xs:element name="add" type="hpkpPin" />
-      <xs:element name="remove" type="hpkpPin" />
-      <xs:element name="clear"/>
-    </xs:choice>
-  </xs:complexType>
-  <xs:complexType name="hpkpPin">
-    <xs:attribute name="pin" type="xs:base64Binary" use="required">
-      <xs:annotation>
-        <xs:documentation>This attribute is required. Specifies a certificate pin as the Base64 encoded SHA-256 hash of a certficate's SPKI.</xs:documentation>
-      </xs:annotation>
-    </xs:attribute>
-  </xs:complexType>
   <xs:complexType name="RedirectUri">
     <xs:attribute name="allowedDestination" type="xs:string" use="required">
       <xs:annotation>
@@ -443,7 +369,7 @@
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
- <xs:complexType name="BaseCspElement">
+  <xs:complexType name="BaseCspElement">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="add" type="cspSource" />
       <xs:element name="remove" type="cspSource" />
@@ -473,6 +399,17 @@
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>
+  <xs:complexType name="UnsafeInlineUnsafeEvalStrictDynamicCspElement">
+    <xs:complexContent>
+      <xs:extension base="UnsafeInlineUnsafeEvalCspElement">
+        <xs:attribute name="strictDynamic" type="simple_boolean" use="optional">
+          <xs:annotation>
+            <xs:documentation>Optional. Specifies whether to include the 'strict-dynamic' source. The default is false.</xs:documentation>
+          </xs:annotation>
+        </xs:attribute>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
   <xs:group name="cspElements">
     <xs:all>
       <xs:element name="default-src" minOccurs="0" maxOccurs="1" type="BaseCspElement">
@@ -480,7 +417,7 @@
           <xs:documentation>Configures the default-src CSP directive (CSP 1.0).</xs:documentation>
         </xs:annotation>
       </xs:element>
-      <xs:element name="script-src" minOccurs="0" maxOccurs="1" type="UnsafeInlineUnsafeEvalCspElement">
+      <xs:element name="script-src" minOccurs="0" maxOccurs="1" type="UnsafeInlineUnsafeEvalStrictDynamicCspElement">
         <xs:annotation>
           <xs:documentation>Configures the script-src CSP directive (CSP 1.0).</xs:documentation>
         </xs:annotation>
@@ -540,6 +477,16 @@
           <xs:documentation>Configures the frame-ancestors CSP directive (CSP 2).</xs:documentation>
         </xs:annotation>
       </xs:element>
+      <xs:element name="manifest-src" minOccurs="0" maxOccurs="1" type="BaseCspElement">
+        <xs:annotation>
+          <xs:documentation>Configures the manifest-src CSP directive (CSP 3).</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="worker-src" minOccurs="0" maxOccurs="1" type="BaseCspElement">
+        <xs:annotation>
+          <xs:documentation>Configures the worker-src CSP directive (CSP 3).</xs:documentation>
+        </xs:annotation>
+      </xs:element>
       <xs:element name="plugin-types" minOccurs="0" maxOccurs="1">
         <xs:annotation>
           <xs:documentation>Configures the plugin-types CSP directive (CSP 2).</xs:documentation>
@@ -572,6 +519,16 @@
               <xs:documentation>Optional. Specifies whether to include the allow-forms source. The default is false.</xs:documentation>
             </xs:annotation>
           </xs:attribute>
+          <xs:attribute name="allow-modals" type="simple_boolean" use="optional">
+            <xs:annotation>
+              <xs:documentation>Optional. Specifies whether to include the allow-modals source. The default is false.</xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
+          <xs:attribute name="allow-orientation-lock" type="simple_boolean" use="optional">
+            <xs:annotation>
+              <xs:documentation>Optional. Specifies whether to include the allow-orientation-lock source. The default is false.</xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
           <xs:attribute name="allow-pointer-lock" type="simple_boolean" use="optional">
             <xs:annotation>
               <xs:documentation>Optional. Specifies whether to include the allow-pointer-lock source. The default is false.</xs:documentation>
@@ -580,6 +537,16 @@
           <xs:attribute name="allow-popups" type="simple_boolean" use="optional">
             <xs:annotation>
               <xs:documentation>Optional. Specifies whether to include the allow-popups source. The default is false.</xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
+          <xs:attribute name="allow-popups-to-escape-sandbox" type="simple_boolean" use="optional">
+            <xs:annotation>
+              <xs:documentation>Optional. Specifies whether to include the allow-popups-to-escape-sandbox source. The default is false.</xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
+          <xs:attribute name="allow-presentation" type="simple_boolean" use="optional">
+            <xs:annotation>
+              <xs:documentation>Optional. Specifies whether to include the allow-presentation source. The default is false.</xs:documentation>
             </xs:annotation>
           </xs:attribute>
           <xs:attribute name="allow-same-origin" type="simple_boolean" use="optional">
@@ -612,6 +579,18 @@
           <xs:attribute name="httpsPort" type="xs:integer" use="optional">
             <xs:annotation>
               <xs:documentation>Optional. Specifies the HTTPS port. The default is 443.</xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="block-all-mixed-content" minOccurs="0" maxOccurs="1">
+        <xs:annotation>
+          <xs:documentation>Enables the block-all-mixed-content CSP directive.</xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+          <xs:attribute name="enabled" type="simple_boolean" use="required">
+            <xs:annotation>
+              <xs:documentation>This attribute is required. Specifies whether to include the block-all-mixed-content CSP directive.</xs:documentation>
             </xs:annotation>
           </xs:attribute>
         </xs:complexType>
