@@ -912,21 +912,6 @@ namespace NWebsec.Tests.Integration
         }
 
         [Test]
-        [Ignore("HPKP support has been removed from NWebsec.")]
-        public async Task Hpkp_SetsHeader()
-        {
-            const string path = "/Hpkp";
-            var testUri = Helper.GetUri(BaseUri, path);
-
-            var response = await HttpClient.GetAsync(testUri);
-
-            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            var header = response.Headers.SingleOrDefault(h => h.Key.Equals("Public-Key-Pins"));
-            Assert.IsNotNull(header, "Public-Key-Pins header not set in response.");
-            Assert.AreEqual(@"max-age=5;pin-sha256=""n3dNcH43TClpDuyYl55EwbTTAuj4T7IloK4GNaH1bnE="";pin-sha256=""d6qzRu9zOECb90Uez27xWltNsj0e1Md7GkYYkVoZWmM=""", header.Value.Single());
-        }
-
-        [Test]
         public async Task SessionFixation_ReIssuesCookiesAfterAuthentication()
         {
             IgnoreIfClassicAspNetOnly();

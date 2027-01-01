@@ -121,7 +121,6 @@
     <Compile Include="Controllers\CspUpgradeInsecureRequestsController.cs" />
     <Compile Include="Controllers\ReferrerPolicyOwinController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
-    <Compile Include="Controllers\HpkpController.cs" />
     <Compile Include="Controllers\HstsController.cs" />
     <Compile Include="Controllers\RedirectHttpsController.cs" />
     <Compile Include="Controllers\RedirectController.cs" />
