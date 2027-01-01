@@ -1,7 +1,4 @@
 <Solution>
-  <Folder Name="/Solution Items/">
-    <File Path="Local.testsettings" />
-  </Folder>
   <Project Path="Mvc5/Mvc5.csproj" Id="62a9b247-2155-4ac8-aef9-a42219e744ee" />
   <Project Path="Mvc5owin/Mvc5owin.csproj" Id="ceef2b57-c496-4e75-a704-759ef17f1f1a" />
   <Project Path="MvcCore/MvcCore.csproj" />
