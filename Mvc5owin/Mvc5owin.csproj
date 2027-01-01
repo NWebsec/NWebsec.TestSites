@@ -119,7 +119,7 @@
     <Compile Include="Controllers\CspConfigController.cs" />
     <Compile Include="Controllers\CspFullConfigController.cs" />
     <Compile Include="Controllers\CspUpgradeInsecureRequestsController.cs" />
-    <Compile Include="Controllers\ReferrerPolicyController.cs" />
+    <Compile Include="Controllers\ReferrerPolicyOwinController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\HpkpController.cs" />
     <Compile Include="Controllers\HstsController.cs" />
@@ -142,11 +142,6 @@
       <SubType>Designer</SubType>
     </Content>
     <Content Include="Views\Shared\Index.cshtml" />
-    <Content Include="Views\ReferrerPolicy\None.cshtml" />
-    <Content Include="Views\ReferrerPolicy\NoneWhenDowngrade.cshtml" />
-    <Content Include="Views\ReferrerPolicy\Origin.cshtml" />
-    <Content Include="Views\ReferrerPolicy\OriginWhenCrossOrigin.cshtml" />
-    <Content Include="Views\ReferrerPolicy\UnsafeUrl.cshtml" />
     <None Include="NWebsecConfig\HttpHeaderSecurityModuleConfig.xsd">
       <SubType>Designer</SubType>
     </None>

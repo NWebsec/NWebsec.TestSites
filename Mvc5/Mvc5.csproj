@@ -143,6 +143,7 @@
     <Compile Include="Controllers\XDownloadOptionsController.cs" />
     <Compile Include="Controllers\XFrameOptionsController.cs" />
     <Compile Include="Controllers\XRobotsTagController.cs" />
+    <Compile Include="Controllers\ReferrerPolicyMetaTagController.cs" />
     <Compile Include="Controllers\XXssProtectionController.cs" />
     <Compile Include="Global.asax.cs">
       <DependentUpon>Global.asax</DependentUpon>
@@ -191,6 +192,14 @@
     <Content Include="Views\Shared\Index.cshtml" />
     <Content Include="Views\CspDirectives\Nonces.cshtml" />
     <Content Include="Views\CspDirectives\PluginTypesHtmlHelper.cshtml" />
+    <Content Include="Views\ReferrerPolicyMetaTag\NoReferrer.cshtml" />
+    <Content Include="Views\ReferrerPolicyMetaTag\NoReferrerWhenDowngrade.cshtml" />
+    <Content Include="Views\ReferrerPolicyMetaTag\SameOrigin.cshtml" />
+    <Content Include="Views\ReferrerPolicyMetaTag\Origin.cshtml" />
+    <Content Include="Views\ReferrerPolicyMetaTag\StrictOrigin.cshtml" />
+    <Content Include="Views\ReferrerPolicyMetaTag\OriginWhenCrossOrigin.cshtml" />
+    <Content Include="Views\ReferrerPolicyMetaTag\StrictOriginWhenCrossOrigin.cshtml" />
+    <Content Include="Views\ReferrerPolicyMetaTag\UnsafeUrl.cshtml" />
   </ItemGroup>
   <ItemGroup />
   <ItemGroup>

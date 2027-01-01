@@ -478,68 +478,107 @@ namespace NWebsec.Tests.Integration
         }
 
         [Test]
-        public async Task ReferrerPolicy_None_SetsMetatag()
+        public async Task ReferrerPolicyMiddleware_NoReferrer_SetsHeader()
         {
-            const string path = "/ReferrerPolicy/None";
+            const string path = "/ReferrerPolicyMiddleware/NoReferrer";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
             Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            var body = await response.Content.ReadAsStringAsync();
 
-            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""no-referrer"" />"));
+            Assert.IsTrue(response.Headers.Contains("Referrer-Policy"), testUri.ToString());
+            Assert.AreEqual("no-referrer", response.Headers.GetValues("Referrer-Policy").Single(), testUri.ToString());
         }
 
         [Test]
-        public async Task ReferrerPolicy_NoneWhenDowngrade_SetsMetatag()
+        public async Task ReferrerPolicyMiddleware_NoReferrerWhenDowngrade_SetsHeader()
         {
-            const string path = "/ReferrerPolicy/NoneWhenDowngrade";
+            const string path = "/ReferrerPolicyMiddleware/NoReferrerWhenDowngrade";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
             Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            var body = await response.Content.ReadAsStringAsync();
 
-            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""no-referrer-when-downgrade"" />"));
+            Assert.IsTrue(response.Headers.Contains("Referrer-Policy"), testUri.ToString());
+            Assert.AreEqual("no-referrer-when-downgrade", response.Headers.GetValues("Referrer-Policy").Single(), testUri.ToString());
         }
 
         [Test]
-        public async Task ReferrerPolicy_Origin_SetsMetatag()
+        public async Task ReferrerPolicyMiddleware_SameOrigin_SetsHeader()
         {
-            const string path = "/ReferrerPolicy/Origin";
+            const string path = "/ReferrerPolicyMiddleware/SameOrigin";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
             Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            var body = await response.Content.ReadAsStringAsync();
 
-            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""origin"" />"));
+            Assert.IsTrue(response.Headers.Contains("Referrer-Policy"), testUri.ToString());
+            Assert.AreEqual("same-origin", response.Headers.GetValues("Referrer-Policy").Single(), testUri.ToString());
         }
 
         [Test]
-        public async Task ReferrerPolicy_OriginWhenCrossOrigin_SetsMetatag()
+        public async Task ReferrerPolicyMiddleware_Origin_SetsHeader()
         {
-            const string path = "/ReferrerPolicy/OriginWhenCrossOrigin";
+            const string path = "/ReferrerPolicyMiddleware/Origin";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
             Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            var body = await response.Content.ReadAsStringAsync();
 
-            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""origin-when-cross-origin"" />"));
+            Assert.IsTrue(response.Headers.Contains("Referrer-Policy"), testUri.ToString());
+            Assert.AreEqual("origin", response.Headers.GetValues("Referrer-Policy").Single(), testUri.ToString());
         }
 
         [Test]
-        public async Task ReferrerPolicy_UnsafeUrl_SetsMetatag()
+        public async Task ReferrerPolicyMiddleware_StrictOrigin_SetsHeader()
         {
-            const string path = "/ReferrerPolicy/UnsafeUrl";
+            const string path = "/ReferrerPolicyMiddleware/StrictOrigin";
             var testUri = Helper.GetUri(BaseUri, path);
 
             var response = await HttpClient.GetAsync(testUri);
             Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
-            var body = await response.Content.ReadAsStringAsync();
 
-            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""unsafe-url"" />"));
+            Assert.IsTrue(response.Headers.Contains("Referrer-Policy"), testUri.ToString());
+            Assert.AreEqual("strict-origin", response.Headers.GetValues("Referrer-Policy").Single(), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMiddleware_OriginWhenCrossOrigin_SetsHeader()
+        {
+            const string path = "/ReferrerPolicyMiddleware/OriginWhenCrossOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+
+            Assert.IsTrue(response.Headers.Contains("Referrer-Policy"), testUri.ToString());
+            Assert.AreEqual("origin-when-cross-origin", response.Headers.GetValues("Referrer-Policy").Single(), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMiddleware_StrictOriginWhenCrossOrigin_SetsHeader()
+        {
+            const string path = "/ReferrerPolicyMiddleware/StrictOriginWhenCrossOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+
+            Assert.IsTrue(response.Headers.Contains("Referrer-Policy"), testUri.ToString());
+            Assert.AreEqual("strict-origin-when-cross-origin", response.Headers.GetValues("Referrer-Policy").Single(), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMiddleware_UnsafeUrl_SetsHeader()
+        {
+            const string path = "/ReferrerPolicyMiddleware/UnsafeUrl";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+
+            Assert.IsTrue(response.Headers.Contains("Referrer-Policy"), testUri.ToString());
+            Assert.AreEqual("unsafe-url", response.Headers.GetValues("Referrer-Policy").Single(), testUri.ToString());
         }
     }
 }

@@ -2,28 +2,41 @@
 
 using System.Web.Mvc;
 
-namespace Mvc5owin.Controllers
+namespace Mvc5.Controllers
 {
-    public class ReferrerPolicyController : Controller
+    public class ReferrerPolicyMetaTagController : Controller
     {
-        //
-        // GET: /Home/
-
-        public ActionResult None()
+        public ActionResult NoReferrer()
         {
             return View();
         }
 
-        public ActionResult NoneWhenDowngrade()
+        public ActionResult NoReferrerWhenDowngrade()
         {
             return View();
         }
+
+        public ActionResult SameOrigin()
+        {
+            return View();
+        }
+
         public ActionResult Origin()
         {
             return View();
         }
 
+        public ActionResult StrictOrigin()
+        {
+            return View();
+        }
+
         public ActionResult OriginWhenCrossOrigin()
+        {
+            return View();
+        }
+
+        public ActionResult StrictOriginWhenCrossOrigin()
         {
             return View();
         }

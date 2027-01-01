@@ -50,8 +50,18 @@ app.UseNWebsecFor("/CspConfig", b => b.UseCsp(opts =>
     opts.MediaSources(o => o.CustomSources("fromconfig"));
 }));
 
+app.UseNWebsecFor("/ReferrerPolicyMiddleware/NoReferrer", b => b.UseReferrerPolicy(options => options.NoReferrer()));
+app.UseNWebsecFor("/ReferrerPolicyMiddleware/NoReferrerWhenDowngrade", b => b.UseReferrerPolicy(options => options.NoReferrerWhenDowngrade()));
+app.UseNWebsecFor("/ReferrerPolicyMiddleware/SameOrigin", b => b.UseReferrerPolicy(options => options.SameOrigin()));
+app.UseNWebsecFor("/ReferrerPolicyMiddleware/Origin", b => b.UseReferrerPolicy(options => options.Origin()));
+app.UseNWebsecFor("/ReferrerPolicyMiddleware/StrictOrigin", b => b.UseReferrerPolicy(options => options.StrictOrigin()));
+app.UseNWebsecFor("/ReferrerPolicyMiddleware/OriginWhenCrossOrigin", b => b.UseReferrerPolicy(options => options.OriginWhenCrossOrigin()));
+app.UseNWebsecFor("/ReferrerPolicyMiddleware/StrictOriginWhenCrossOrigin", b => b.UseReferrerPolicy(options => options.StrictOriginWhenCrossOrigin()));
+app.UseNWebsecFor("/ReferrerPolicyMiddleware/UnsafeUrl", b => b.UseReferrerPolicy(options => options.UnsafeUrl()));
+
 app.UseWhen(context => !SeparatelyConfiguredPaths.Matches(context), b =>
 {
+    b.UseReferrerPolicy(options => options.NoReferrerWhenDowngrade());
     b.UseXContentTypeOptions();
     b.UseXDownloadOptions();
     b.UseXfo(options => options.SameOrigin());

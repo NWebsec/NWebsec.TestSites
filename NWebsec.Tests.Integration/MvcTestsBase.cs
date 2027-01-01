@@ -1053,5 +1053,109 @@ namespace NWebsec.Tests.Integration
             Assert.AreEqual(24, finalSessionCookie.Value.Length,
                             "Cookie was not length 24, hence not a classic ASP.NET session id.");
         }
+
+        [Test]
+        public async Task ReferrerPolicyMetaTag_NoReferrer_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/NoReferrer";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""no-referrer"" />"), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMetaTag_NoReferrerWhenDowngrade_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/NoReferrerWhenDowngrade";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""no-referrer-when-downgrade"" />"), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMetaTag_SameOrigin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/SameOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""same-origin"" />"), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMetaTag_Origin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/Origin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""origin"" />"), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMetaTag_StrictOrigin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/StrictOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""strict-origin"" />"), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMetaTag_OriginWhenCrossOrigin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/OriginWhenCrossOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""origin-when-cross-origin"" />"), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMetaTag_StrictOriginWhenCrossOrigin_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/StrictOriginWhenCrossOrigin";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""strict-origin-when-cross-origin"" />"), testUri.ToString());
+        }
+
+        [Test]
+        public async Task ReferrerPolicyMetaTag_UnsafeUrl_SetsMetatag()
+        {
+            const string path = "/ReferrerPolicyMetaTag/UnsafeUrl";
+            var testUri = Helper.GetUri(BaseUri, path);
+
+            var response = await HttpClient.GetAsync(testUri);
+            Assert.IsTrue(response.IsSuccessStatusCode, ReqFailed + testUri);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.IsTrue(body.Contains(@"<meta name=""referrer"" content=""unsafe-url"" />"), testUri.ToString());
+        }
     }
 }

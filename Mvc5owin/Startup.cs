@@ -45,6 +45,14 @@ namespace Mvc5owin
                     .ReportUris(s => s.Uris("/reporturi", "https://w-w.üüüüüü.de/réport?p=a;b,"))
                     )
                 );
+            app.Map("/ReferrerPolicyOwin/NoReferrer", b => b.UseReferrerPolicy(options => options.NoReferrer()));
+            app.Map("/ReferrerPolicyOwin/NoReferrerWhenDowngrade", b => b.UseReferrerPolicy(options => options.NoReferrerWhenDowngrade()));
+            app.Map("/ReferrerPolicyOwin/SameOrigin", b => b.UseReferrerPolicy(options => options.SameOrigin()));
+            app.Map("/ReferrerPolicyOwin/Origin", b => b.UseReferrerPolicy(options => options.Origin()));
+            app.Map("/ReferrerPolicyOwin/StrictOrigin", b => b.UseReferrerPolicy(options => options.StrictOrigin()));
+            app.Map("/ReferrerPolicyOwin/OriginWhenCrossOrigin", b => b.UseReferrerPolicy(options => options.OriginWhenCrossOrigin()));
+            app.Map("/ReferrerPolicyOwin/StrictOriginWhenCrossOrigin", b => b.UseReferrerPolicy(options => options.StrictOriginWhenCrossOrigin()));
+            app.Map("/ReferrerPolicyOwin/UnsafeUrl", b => b.UseReferrerPolicy(options => options.UnsafeUrl()));
 
             app.UseXContentTypeOptions();
             app.UseXDownloadOptions();
